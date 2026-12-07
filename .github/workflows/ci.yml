@@ -4,68 +4,39 @@ on:
   pull_request:
   push:
 
+permissions:
+  contents: read
+
 jobs:
   build-test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        language: [node, python]
     steps:
       - uses: actions/checkout@v4
 
       - name: Setup Node
-        if: matrix.language == 'node'
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
-      - name: Install (Node)
-        if: matrix.language == 'node'
-        run: |
-          if [ -f package.json ]; then
-            npm ci
-          fi
+      - name: Install
+        run: npm ci
 
-      - name: Lint/Typecheck (Node)
-        if: matrix.language == 'node'
+      - name: Lint and typecheck
         run: |
           npm run lint --if-present
           npm run typecheck --if-present
 
-      - name: Test (Node)
-        if: matrix.language == 'node'
-        run: |
-          npm test --if-present -- --coverage
+      - name: Test
+        run: npm test --if-present -- --coverage
 
-      - name: Setup Python
-        if: matrix.language == 'python'
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: 'pip'
-
-      - name: Install (Python)
-        if: matrix.language == 'python'
+      - name: Build
         run: |
-          if [ -f requirements.txt ]; then
-            python -m pip install --upgrade pip
-            pip install -r requirements.txt
-            pip install coverage || true
-          fi
+          npm run build
+          npm run build:gh
 
-      - name: Lint/Typecheck (Python)
-        if: matrix.language == 'python'
-        run: |
-          if command -v ruff >/dev/null 2>&1; then ruff check . || true; fi
-          if command -v mypy >/dev/null 2>&1; then mypy . || true; fi
-
-      - name: Test (Python)
-        if: matrix.language == 'python'
-        run: |
-          if [ -f pytest.ini ] || [ -f pyproject.toml ]; then
-            pytest -q --maxfail=1 --disable-warnings --cov .
-          fi
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
 
       - name: Security & Secrets
         run: |
